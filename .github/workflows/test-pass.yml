@@ -1,0 +1,30 @@
+name: Test guest pass
+
+# Manually creates a real guest permit through the deployed Worker (use a plate you own).
+on:
+  workflow_dispatch:
+    inputs:
+      plate:
+        description: License plate
+        required: true
+        default: 957MMH
+      state:
+        description: State
+        required: true
+        default: OR
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Health
+        run: curl -sS --fail-with-body https://parking-pass.wispy-feather-92e6.workers.dev/api/health
+      - name: Create pass
+        env:
+          PLATE: ${{ inputs.plate }}
+          STATE: ${{ inputs.state }}
+        run: |
+          body=$(jq -n --arg p "$PLATE" --arg s "$STATE" '{plate:$p,state:$s}')
+          curl -sS --fail-with-body -X POST -H 'content-type: application/json' \
+            -H 'origin: https://parking.beansalad.org' \
+            -d "$body" https://parking-pass.wispy-feather-92e6.workers.dev/api/pass

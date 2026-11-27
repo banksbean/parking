@@ -22,8 +22,8 @@ jobs:
           CMR_EMAIL: ${{ secrets.CMR_EMAIL }}
           CMR_PASSWORD: ${{ secrets.CMR_PASSWORD }}
         run: |
-          npx --yes wrangler@3.114.0 deploy
+          npx --yes wrangler@4.45.0 deploy
           printf '{"CMR_EMAIL":%s,"CMR_PASSWORD":%s}' \
             "$(jq -Rn 'env.CMR_EMAIL')" "$(jq -Rn 'env.CMR_PASSWORD')" > /tmp/secrets.json
-          npx --yes wrangler@3.114.0 secret bulk /tmp/secrets.json
+          npx --yes wrangler@4.45.0 secret bulk /tmp/secrets.json
           rm -f /tmp/secrets.json

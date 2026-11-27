@@ -1,0 +1,29 @@
+name: Deploy worker
+
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', '.github/workflows/deploy-worker.yml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy and set secrets
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CMR_EMAIL: ${{ secrets.CMR_EMAIL }}
+          CMR_PASSWORD: ${{ secrets.CMR_PASSWORD }}
+        run: |
+          npx --yes wrangler@3.114.0 deploy
+          printf '{"CMR_EMAIL":%s,"CMR_PASSWORD":%s}' \
+            "$(jq -Rn 'env.CMR_EMAIL')" "$(jq -Rn 'env.CMR_PASSWORD')" > /tmp/secrets.json
+          npx --yes wrangler@3.114.0 secret bulk /tmp/secrets.json
+          rm -f /tmp/secrets.json

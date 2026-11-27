@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Old Bend Guest Parking</title>
+<meta name="description" content="Get a free Old Bend guest parking permit for your car.">
+<meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141210" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --bg:#f6f3ee; --panel:#fffdf9; --ink:#1d1a17; --muted:#6f675e; --line:#e4ddd2; --soft:#efe9df;
+  --accent:#0f766e; --accent-ink:#fff; --accent-soft:#d9f1ee; --err:#b91c1c; --err-soft:#fde2e2;
+  --r:12px; --shadow:0 1px 2px rgba(0,0,0,.05),0 6px 24px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141210; --panel:#1c1916; --ink:#f1ebe3; --muted:#a59b8f; --line:#2e2924; --soft:#24201c;
+  --accent:#2dd4bf; --accent-ink:#04201d; --accent-soft:#12302c; --err:#f87171; --err-soft:#3a1717; --shadow:none;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:460px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 22px;font-size:15px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:0 0 6px}
+.field{margin:0 0 16px}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+input,select{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:12px;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+#plate{font-size:26px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:10px;padding:14px;font-weight:650;cursor:pointer}
+.primary{background:var(--accent);color:var(--accent-ink)}
+.primary:disabled{opacity:.55;cursor:default}
+.ghost{background:var(--soft);color:var(--ink);margin:0 0 16px}
+.ghost svg{width:20px;height:20px}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+.msg{margin:16px 0 0;padding:14px;border-radius:10px;font-size:15px}
+.ok{background:var(--accent-soft)}
+.bad{background:var(--err-soft);color:var(--err)}
+.ok b{display:block;font-size:18px;margin:0 0 4px}
+canvas{display:none}
+footer{margin:22px 0 0;font-size:12px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Old Bend guest parking</h1>
+  <p class="sub">Enter your license plate and get a free guest permit for the Old Bend Parking District.</p>
+
+  <form class="card" id="form">
+    <button type="button" class="btn ghost" id="photoBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      <span id="photoLabel">Read plate from a photo</span>
+    </button>
+    <input type="file" id="photo" accept="image/*" capture="environment" hidden>
+
+    <div class="field">
+      <label for="plate">License plate</label>
+      <input id="plate" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="ABC 123" required>
+      <p class="hint">Enter it exactly as shown on the plate. Spaces and dashes are ignored.</p>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="state">State</label>
+        <select id="state"></select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="start">Starting</label>
+        <select id="start"></select>
+      </div>
+      <div class="field">
+        <label for="days">For</label>
+        <select id="days"><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option></select>
+      </div>
+    </div>
+
+    <button class="btn primary" id="submit" type="submit">Get guest permit</button>
+    <div id="result" class="msg" hidden></div>
+  </form>
+
+  <footer>Permits are issued under a resident's Old Bend parking permit through the City of Bend portal.</footer>
+</div>
+<canvas id="cv"></canvas>
+
+<script>
+// Backend endpoint (Cloudflare Worker). Set after the first deploy.
+const API_URL = 'https://parking-pass.WORKERS_SUBDOMAIN.workers.dev/api/pass';
+
+const STATES = [['OR','Oregon'],['WA','Washington'],['CA','California'],['ID','Idaho'],['NV','Nevada'],['AK','Alaska'],['AL','Alabama'],['AR','Arkansas'],['AZ','Arizona'],['CO','Colorado'],['CT','Connecticut'],['DC','District of Columbia'],['DE','Delaware'],['FL','Florida'],['GA','Georgia'],['HI','Hawaii'],['IA','Iowa'],['IL','Illinois'],['IN','Indiana'],['KS','Kansas'],['KY','Kentucky'],['LA','Louisiana'],['MA','Massachusetts'],['MD','Maryland'],['ME','Maine'],['MI','Michigan'],['MN','Minnesota'],['MO','Missouri'],['MS','Mississippi'],['MT','Montana'],['NC','North Carolina'],['ND','North Dakota'],['NE','Nebraska'],['NH','New Hampshire'],['NJ','New Jersey'],['NM','New Mexico'],['NY','New York'],['OH','Ohio'],['OK','Oklahoma'],['PA','Pennsylvania'],['RI','Rhode Island'],['SC','South Carolina'],['SD','South Dakota'],['TN','Tennessee'],['TX','Texas'],['UT','Utah'],['VA','Virginia'],['VT','Vermont'],['WI','Wisconsin'],['WV','West Virginia'],['WY','Wyoming'],['BC','British Columbia'],['AB','Alberta']];
+
+const $ = (id) => document.getElementById(id);
+const store = { get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}} };
+
+// State and start-date pickers (portal allows up to 10 days ahead; dates are Bend local time).
+$('state').innerHTML = STATES.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
+$('state').value = store.get('plateState') || 'OR';
+const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric' });
+const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' });
+for (let i = 0; i <= 10; i++) {
+  const d = new Date(Date.now() + i * 864e5);
+  const o = document.createElement('option');
+  o.value = iso.format(d);
+  o.textContent = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmt.format(d);
+  $('start').appendChild(o);
+}
+$('plate').value = store.get('plate') || '';
+
+// Photo -> plate text with Tesseract (runs on the phone; nothing is uploaded).
+let tess;
+$('photoBtn').onclick = () => $('photo').click();
+$('photo').onchange = async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  $('photoLabel').textContent = 'Reading plate…';
+  try {
+    if (!tess) {
+      await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
+      tess = await Tesseract.createWorker('eng');
+      await tess.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -' });
+    }
+    const img = await createImageBitmap(file);
+    const cv = $('cv'), scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+    cv.width = img.width * scale; cv.height = img.height * scale;
+    const cx = cv.getContext('2d'); cx.filter = 'grayscale(1) contrast(1.6)'; cx.drawImage(img, 0, 0, cv.width, cv.height);
+    const { data } = await tess.recognize(cv);
+    const guess = pickPlate(data);
+    if (guess) { $('plate').value = guess; $('photoLabel').textContent = 'Check the plate below, then submit'; }
+    else $('photoLabel').textContent = 'Could not read it. Type the plate instead.';
+  } catch (err) {
+    $('photoLabel').textContent = 'Photo reading failed. Type the plate instead.';
+  }
+  e.target.value = '';
+};
+function pickPlate(data) {
+  // Prefer the largest text line that looks like a plate (2-8 letters/digits, has a digit).
+  const lines = (data.lines || []).map(l => ({ t: l.text.toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').trim(), h: l.bbox.y1 - l.bbox.y0 }));
+  const cands = [];
+  for (const l of lines) for (const m of l.t.matchAll(/[A-Z0-9]{1,4}[ -]?[A-Z0-9]{1,4}/g)) {
+    const raw = m[0].replace(/[ -]/g, '');
+    if (raw.length >= 2 && raw.length <= 8 && /\d/.test(raw)) cands.push({ t: m[0], h: l.h });
+  }
+  cands.sort((a, b) => b.h - a.h);
+  return cands[0]?.t || '';
+}
+
+$('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const plate = $('plate').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const res = $('result');
+  if (plate.length < 2 || plate.length > 8) { res.className = 'msg bad'; res.textContent = 'That plate does not look right.'; res.hidden = false; return; }
+  store.set('plate', $('plate').value); store.set('plateState', $('state').value);
+  $('submit').disabled = true; $('submit').textContent = 'Requesting permit… (about 15 seconds)'; res.hidden = true;
+  try {
+    const r = await fetch(API_URL, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plate, state: $('state').value, start: $('start').value, days: Number($('days').value) }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || `Request failed (${r.status})`);
+    res.className = 'msg ok';
+    res.innerHTML = `<b>You're set: ${esc(plate)} (${esc($('state').value)})</b>Guest permit valid ${esc(j.valid || '')}.${j.permit ? `<br>Permit # ${esc(j.permit)}` : ''}`;
+  } catch (err) {
+    res.className = 'msg bad'; res.textContent = err.message;
+  } finally {
+    res.hidden = false; $('submit').disabled = false; $('submit').textContent = 'Get guest permit';
+  }
+};
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script>
+</body>
+</html>

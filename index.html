@@ -51,7 +51,7 @@ footer{margin:22px 0 0;font-size:12px;color:var(--muted);text-align:center}
 <body>
 <div class="wrap">
   <h1>Old Bend guest parking</h1>
-  <p class="sub">Enter your license plate and get a free guest permit for the Old Bend Parking District.</p>
+  <p class="sub">Enter your plate to get a free 5-day guest permit for the Old Bend Parking District, starting today.</p>
 
   <form class="card" id="form">
     <button type="button" class="btn ghost" id="photoBtn">
@@ -66,21 +66,9 @@ footer{margin:22px 0 0;font-size:12px;color:var(--muted);text-align:center}
       <p class="hint">Enter it exactly as shown on the plate. Spaces and dashes are ignored.</p>
     </div>
 
-    <div class="row">
-      <div class="field">
-        <label for="state">State</label>
-        <select id="state"></select>
-      </div>
-    </div>
-    <div class="row">
-      <div class="field">
-        <label for="start">Starting</label>
-        <select id="start"></select>
-      </div>
-      <div class="field">
-        <label for="days">For</label>
-        <select id="days"><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option></select>
-      </div>
+    <div class="field">
+      <label for="state">State</label>
+      <select id="state"></select>
     </div>
 
     <button class="btn primary" id="submit" type="submit">Get guest permit</button>
@@ -100,18 +88,9 @@ const STATES = [['OR','Oregon'],['WA','Washington'],['CA','California'],['ID','I
 const $ = (id) => document.getElementById(id);
 const store = { get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}} };
 
-// State and start-date pickers (portal allows up to 10 days ahead; dates are Bend local time).
+// State picker (defaults to Oregon, remembered on this phone).
 $('state').innerHTML = STATES.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
 $('state').value = store.get('plateState') || 'OR';
-const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric' });
-const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' });
-for (let i = 0; i <= 10; i++) {
-  const d = new Date(Date.now() + i * 864e5);
-  const o = document.createElement('option');
-  o.value = iso.format(d);
-  o.textContent = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmt.format(d);
-  $('start').appendChild(o);
-}
 $('plate').value = store.get('plate') || '';
 
 // Photo -> plate text with Tesseract (runs on the phone; nothing is uploaded).
@@ -160,7 +139,7 @@ $('form').onsubmit = async (e) => {
   $('submit').disabled = true; $('submit').textContent = 'Requesting permit… (about 15 seconds)'; res.hidden = true;
   try {
     const r = await fetch(API_URL, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ plate, state: $('state').value, start: $('start').value, days: Number($('days').value) }) });
+      body: JSON.stringify({ plate, state: $('state').value }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || `Request failed (${r.status})`);
     res.className = 'msg ok';

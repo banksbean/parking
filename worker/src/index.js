@@ -63,7 +63,7 @@ async function handlePass(req, env) {
 
   const plate = String(body.plate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const state = String(body.state || 'OR').toUpperCase();
-  const days = Number(body.days || 1);
+  const days = Number(body.days || 5); // default: 5 days starting today
   const today = bendToday();
   const start = /^\d{4}-\d{2}-\d{2}$/.test(body.start || '') ? body.start : today;
 

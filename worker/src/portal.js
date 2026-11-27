@@ -114,6 +114,16 @@ export async function createGuestPermit(token, { plate, state, start, days }) {
 
   const permit = order?.items?.[0]?.permit || {};
   const pay = permit.payments?.[0] || {};
+
+  // 7. link to the Residential Parking permit (the portal's own checkout leaves guest
+  // permits unlinked, which shows a "Prerequisite Permit Needed" banner).
+  if (permit.id) {
+    try {
+      await call('PATCH', `/permits/permits/${permit.id}`, { parent_id: parent.id });
+    } catch (e) {
+      console.log(JSON.stringify({ event: 'parent_link_failed', number: permit.number, error: String(e.message || e) }));
+    }
+  }
   return {
     number: permit.number,
     id: permit.id,

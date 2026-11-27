@@ -116,14 +116,26 @@ export async function createGuestPermit(token, { plate, state, start, days }) {
   const pay = permit.payments?.[0] || {};
 
   // 7. link to the Residential Parking permit (the portal's own checkout leaves guest
-  // permits unlinked, which shows a "Prerequisite Permit Needed" banner).
+  // permits unlinked, which shows a "Prerequisite Permit Needed" banner). The permit is
+  // "pending" for a few seconds after the order and a link made then does not stick, so
+  // wait until it is active, then link and confirm.
   if (permit.id) {
-    try {
-      await call('PATCH', `/permits/permits/${permit.id}`, { parent_id: parent.id });
-    } catch (e) {
-      console.log(JSON.stringify({ event: 'parent_link_failed', number: permit.number, error: String(e.message || e) }));
+    let linked = false;
+    for (let i = 0; i < 6 && !linked; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      try {
+        const cur = await call('GET', `/permits/permits/${permit.id}`);
+        if (cur?.status !== 'active') continue;
+        const res = await call('PATCH', `/permits/permits/${permit.id}`, { parent_id: parent.id });
+        linked = res?.parent_id === parent.id;
+        if (linked) permit.status = 'active';
+      } catch (e) {
+        console.log(JSON.stringify({ event: 'parent_link_retry', number: permit.number, error: String(e.message || e) }));
+      }
     }
+    if (!linked) console.log(JSON.stringify({ event: 'parent_link_failed', number: permit.number }));
   }
+
   return {
     number: permit.number,
     id: permit.id,

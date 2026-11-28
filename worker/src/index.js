@@ -23,7 +23,7 @@ function cors(req) {
 function json(req, status, body) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', ...cors(req) },
+    headers: { 'content-type': 'application/json', 'x-robots-tag': 'noindex, nofollow, noarchive', ...cors(req) },
   });
 }
 
@@ -105,6 +105,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     if (url.pathname === '/api/pass' && req.method === 'POST') return handlePass(req, env);
+    if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'content-type': 'text/plain', 'x-robots-tag': 'noindex' } });
     if (url.pathname === '/api/health') return json(req, 200, { ok: true });
     return json(req, 404, { ok: false, error: 'Not found' });
   },

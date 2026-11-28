@@ -93,7 +93,7 @@ async function handlePass(req, env) {
       permit = await createGuestPermit(token, input);
     }
     console.log(JSON.stringify({ event: 'permit_created', plate, state, start, days, number: permit.number, status: permit.status }));
-    return json(req, 200, { ok: true, plate, state, permit: permit.number, status: permit.status, valid: fmtRange(permit.start, permit.end) });
+    return json(req, 200, { ok: true, plate, state, permit: permit.number, status: permit.status, valid: fmtRange(permit.start, permit.end), start: permit.start, end: permit.end });
   } catch (e) {
     console.log(JSON.stringify({ event: 'permit_failed', plate, state, start, days, error: String(e.message || e) }));
     return json(req, 502, { ok: false, error: 'The city permit system did not accept the request. Try again, or text Ryan.' });

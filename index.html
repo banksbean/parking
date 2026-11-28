@@ -57,6 +57,18 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-m
 .ok{background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 30%,transparent)}
 .ok b{display:block;font-size:18px;margin:0 0 4px;color:var(--ok)}
 .bad{background:var(--err-soft);color:var(--err)}
+.hist{margin:22px 0 0}
+.hist h2{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px 4px}
+.hist ul{list-style:none;margin:0;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.hist li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.hist li:first-child{border-top:0}
+.hist .pl{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;letter-spacing:.08em;min-width:92px}
+.hist .dt{flex:1;font-size:13px;color:var(--muted);line-height:1.35}
+.hist .tag{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.hist .on{background:var(--ok-soft);color:var(--ok)}
+.hist .off{background:var(--soft);color:var(--muted)}
+.hist .up{background:var(--sun-soft);color:var(--ink)}
+.hist li.old{opacity:.7}
 canvas{display:none}
 footer{margin:24px 4px 0;font-size:12px;line-height:1.5;color:var(--muted);text-align:center}
 footer a{color:inherit}
@@ -92,6 +104,11 @@ footer a{color:inherit}
     <button class="btn primary" id="submit" type="submit">Get guest permit</button>
     <div id="result" class="msg" hidden></div>
   </form>
+
+  <section class="hist" id="hist" hidden>
+    <h2>Your permits on this phone</h2>
+    <ul id="histList"></ul>
+  </section>
 
   <footer>Old Bend Parking District residential permits include "free and unlimited Guest Passes for planned guests, allowing scheduling up to 10 days in advance." Source: <a href="https://bendoregon.gov/services/parking/parking-districts/old-bend-parking-district/">City of Bend, Old Bend Parking District</a> (see also <a href="https://bend.municipal.codes/BC/6.20.035">Bend Code 6.20.035</a>).</footer>
 </div>
@@ -161,6 +178,7 @@ $('form').onsubmit = async (e) => {
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || `Request failed (${r.status})`);
     res.className = 'msg ok';
+    addHistory({ plate, state: $('state').value, permit: j.permit, valid: j.valid, start: j.start, end: j.end, at: Date.now() });
     res.innerHTML = `<b>You're set: ${esc(plate)} (${esc($('state').value)})</b>Guest permit valid ${esc(j.valid || '')}.${j.permit ? `<br>Permit # ${esc(j.permit)}` : ''}`;
   } catch (err) {
     res.className = 'msg bad'; res.textContent = err.message;
@@ -168,6 +186,19 @@ $('form').onsubmit = async (e) => {
     res.hidden = false; $('submit').disabled = false; $('submit').textContent = 'Get guest permit';
   }
 };
+// History: permits made from this phone, kept only in this browser.
+function loadHistory(){try{return JSON.parse(localStorage.getItem('history')||'[]')}catch{return[]}}
+function addHistory(h){const list=[h,...loadHistory()].slice(0,50);try{localStorage.setItem('history',JSON.stringify(list))}catch{}renderHistory()}
+function renderHistory(){
+  const list=loadHistory(); $('hist').hidden=!list.length; if(!list.length)return;
+  const now=Date.now();
+  $('histList').innerHTML=list.map(h=>{
+    const s=h.start?Date.parse(h.start):h.at, e=h.end?Date.parse(h.end):h.at+5*864e5;
+    const st=now>e?['off','Expired']:now<s?['up','Upcoming']:['on','Active'];
+    return `<li class="${now>e?'old':''}"><span class="pl">${esc(h.plate)}</span><span class="dt">${esc(h.valid||'')}${h.permit?`<br>#${esc(h.permit)} · ${esc(h.state)}`:''}</span><span class="tag ${st[0]}">${st[1]}</span></li>`;
+  }).join('');
+}
+renderHistory();
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 </script>
 </body>

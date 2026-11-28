@@ -6,12 +6,17 @@ on:
     paths: ['worker/**', '.github/workflows/deploy-worker.yml']
   workflow_dispatch:
 
+# One deploy at a time; a newer push replaces a queued one (Cloudflare throttles rapid deploys).
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Deploy and set secrets
@@ -22,7 +27,7 @@ jobs:
           CMR_EMAIL: ${{ secrets.CMR_EMAIL }}
           CMR_PASSWORD: ${{ secrets.CMR_PASSWORD }}
         run: |
-          npx --yes wrangler@4.45.0 deploy
+          for i in 1 2 3; do npx --yes wrangler@4.45.0 deploy && break; [ $i = 3 ] && exit 1; echo "retrying in 30s"; sleep 30; done
           printf '{"CMR_EMAIL":%s,"CMR_PASSWORD":%s}' \
             "$(jq -Rn 'env.CMR_EMAIL')" "$(jq -Rn 'env.CMR_PASSWORD')" > /tmp/secrets.json
           npx --yes wrangler@4.45.0 secret bulk /tmp/secrets.json

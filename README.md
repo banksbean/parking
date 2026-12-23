@@ -7,6 +7,10 @@ the City of Bend permit portal (bendor.cmrpay.com) as the resident and creates t
 - `index.html`: static page on GitHub Pages at parking.beansalad.org.
 - `worker/`: Cloudflare Worker (`POST /api/pass {plate, state, start, days}`), deployed by
   `.github/workflows/deploy-worker.yml` on every push that touches `worker/`.
+- `.github/workflows/keep-permitted.yml`: keeps the plate set at the top of the file permitted by
+  booking back-to-back 5-day permits, each one the day before it starts. Dates come from
+  `scripts/plan-cycle.sh`. If a booking fails, later runs retry and cover the days left. To stop
+  it, disable the workflow in the Actions tab.
 
 ## Secrets (repo Settings > Secrets and variables > Actions)
 

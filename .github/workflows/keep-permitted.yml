@@ -1,0 +1,62 @@
+name: Keep plate permitted
+
+# Keeps one plate continuously covered with back-to-back 5-day guest permits.
+# Cycles are counted from ANCHOR, because a cron step such as */5 restarts every month.
+# Each cycle is booked the day before it starts. The other runs do nothing unless an
+# earlier booking failed, in which case they book the days left in the current cycle.
+on:
+  schedule:
+    - cron: '17 15,19,23 * * *' # 7:17, 11:17 and 15:17 PST (one hour later in PDT)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # only for the keep-alive step
+
+concurrency:
+  group: keep-permitted
+  cancel-in-progress: false
+
+env:
+  PLATE: 957MMH
+  STATE: OR
+  ANCHOR: '2026-12-23' # first day of a cycle that was booked by hand
+
+jobs:
+  book:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # GitHub turns off schedules in public repos after 60 days without activity.
+      - name: Keep the schedule enabled
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/keep-permitted.yml/enable"
+
+      - name: Work out which cycle needs a permit
+        id: plan
+        run: bash scripts/plan-cycle.sh "$ANCHOR" >> "$GITHUB_OUTPUT"
+
+      # The cache entry is saved only if the job succeeds, so it marks a cycle as booked.
+      - name: Check whether the cycle is already booked
+        if: steps.plan.outputs.cycle != ''
+        id: booked
+        uses: actions/cache@v5
+        with:
+          path: booked.json
+          key: permit-${{ env.PLATE }}-${{ steps.plan.outputs.cycle }}
+
+      - name: Book the permit
+        if: steps.plan.outputs.cycle != '' && steps.booked.outputs.cache-hit != 'true'
+        env:
+          START: ${{ steps.plan.outputs.start }}
+          DAYS: ${{ steps.plan.outputs.days }}
+        run: |
+          body=$(jq -n --arg p "$PLATE" --arg s "$STATE" --arg d "$START" --argjson n "$DAYS" \
+            '{plate:$p,state:$s,start:$d,days:$n}')
+          curl -sS --fail-with-body --max-time 120 -X POST -H 'content-type: application/json' \
+            -H 'origin: https://parking.beansalad.org' \
+            -d "$body" https://parking-pass.wispy-feather-92e6.workers.dev/api/pass | tee booked.json
+          jq -e '.ok == true and .permit != null' booked.json > /dev/null

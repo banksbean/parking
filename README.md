@@ -1,8 +1,8 @@
 # Old Bend guest parking
 
-Self-service page for free Old Bend Parking District guest permits. A visitor enters a plate
-(typed, or read from a photo on the phone with Tesseract.js) and a Cloudflare Worker signs in to
-the City of Bend permit portal (bendor.cmrpay.com) as the resident and creates the Guest Permit.
+Self-service page for free Old Bend Parking District guest permits. A visitor types a plate
+and a Cloudflare Worker signs in to the City of Bend permit portal (bendor.cmrpay.com) as the
+resident and creates the Guest Permit.
 
 - `index.html`: static page on GitHub Pages at parking.beansalad.org.
 - `worker/`: Cloudflare Worker (`POST /api/pass {plate, state, start, days}`), deployed by

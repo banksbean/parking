@@ -50,8 +50,6 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-m
 .primary{background:var(--accent);color:var(--accent-ink);box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 35%,transparent)}
 .primary:hover{background:var(--accent2)}
 .primary:disabled{opacity:.6;cursor:default}
-.ghost{background:none;color:var(--accent);font-size:15px;font-weight:650;padding:6px;margin:0 0 12px}
-.ghost svg{width:18px;height:18px}
 .hint{font-size:13px;color:var(--muted);margin:6px 0 0;text-align:center}
 .check{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft);cursor:pointer;font-size:15px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--ink)}
 .check input{width:20px;height:20px;margin:1px 0 0;padding:0;flex:none;accent-color:var(--accent)}
@@ -74,7 +72,6 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-m
 .hist .off{background:var(--soft);color:var(--muted)}
 .hist .up{background:var(--sun-soft);color:var(--ink)}
 .hist li.old{opacity:.7}
-canvas{display:none}
 footer{margin:24px 4px 0;font-size:12px;line-height:1.5;color:var(--muted);text-align:center}
 footer a{color:inherit}
 </style>
@@ -89,12 +86,6 @@ footer a{color:inherit}
   </header>
 
   <form class="card" id="form">
-    <button type="button" class="btn ghost" id="photoBtn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-      <span id="photoLabel">Read plate from a photo</span>
-    </button>
-    <input type="file" id="photo" accept="image/*" capture="environment" hidden>
-
     <div class="field">
       <label for="plate">License plate</label>
       <input id="plate" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="ABC 123" required>
@@ -129,7 +120,6 @@ footer a{color:inherit}
 
   <footer>Old Bend Parking District residential permits include "free and unlimited Guest Passes for planned guests, allowing scheduling up to 10 days in advance." Source: <a href="https://bendoregon.gov/services/parking/parking-districts/old-bend-parking-district/">City of Bend, Old Bend Parking District</a> (see also <a href="https://bend.municipal.codes/BC/6.20.035">Bend Code 6.20.035</a>).</footer>
 </div>
-<canvas id="cv"></canvas>
 
 <script>
 // Backend endpoint (Cloudflare Worker, see worker/).
@@ -144,43 +134,6 @@ const store = { get(k){try{return localStorage.getItem(k)}catch{return null}}, s
 $('state').innerHTML = STATES.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
 $('state').value = store.get('plateState') || 'OR';
 $('plate').value = store.get('plate') || '';
-
-// Photo -> plate text with Tesseract (runs on the phone; nothing is uploaded).
-let tess;
-$('photoBtn').onclick = () => $('photo').click();
-$('photo').onchange = async (e) => {
-  const file = e.target.files[0]; if (!file) return;
-  $('photoLabel').textContent = 'Reading plate…';
-  try {
-    if (!tess) {
-      await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
-      tess = await Tesseract.createWorker('eng');
-      await tess.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -' });
-    }
-    const img = await createImageBitmap(file);
-    const cv = $('cv'), scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-    cv.width = img.width * scale; cv.height = img.height * scale;
-    const cx = cv.getContext('2d'); cx.filter = 'grayscale(1) contrast(1.6)'; cx.drawImage(img, 0, 0, cv.width, cv.height);
-    const { data } = await tess.recognize(cv);
-    const guess = pickPlate(data);
-    if (guess) { $('plate').value = guess; $('photoLabel').textContent = 'Check the plate below, then submit'; }
-    else $('photoLabel').textContent = 'Could not read it. Type the plate instead.';
-  } catch (err) {
-    $('photoLabel').textContent = 'Photo reading failed. Type the plate instead.';
-  }
-  e.target.value = '';
-};
-function pickPlate(data) {
-  // Prefer the largest text line that looks like a plate (2-8 letters/digits, has a digit).
-  const lines = (data.lines || []).map(l => ({ t: l.text.toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').trim(), h: l.bbox.y1 - l.bbox.y0 }));
-  const cands = [];
-  for (const l of lines) for (const m of l.t.matchAll(/[A-Z0-9]{1,4}[ -]?[A-Z0-9]{1,4}/g)) {
-    const raw = m[0].replace(/[ -]/g, '');
-    if (raw.length >= 2 && raw.length <= 8 && /\d/.test(raw)) cands.push({ t: m[0], h: l.h });
-  }
-  cands.sort((a, b) => b.h - a.h);
-  return cands[0]?.t || '';
-}
 
 $('form').onsubmit = async (e) => {
   e.preventDefault();

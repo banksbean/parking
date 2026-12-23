@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<title>Manage automatic renewals</title>
+<link rel="icon" href="favicon.png" type="image/png">
+<style>
+:root{color-scheme:light dark}
+body{font:16px/1.45 system-ui,sans-serif;max-width:560px;margin:0 auto;padding:32px 16px}
+h1{font-size:22px}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #8a99aa}
+input{flex:1;min-width:180px}
+button{cursor:pointer}
+ul{list-style:none;padding:0}
+li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid #8a99aa66}
+small{display:block;opacity:.75}
+</style>
+</head>
+<body>
+<h1>Manage automatic renewals</h1>
+<form id="form"><input id="code" type="password" aria-label="Admin code" placeholder="Admin code" autocomplete="current-password" required><button>Show renewals</button></form>
+<p id="msg" role="status"></p>
+<ul id="list"></ul>
+<script>
+const API = 'https://parking-pass.wispy-feather-92e6.workers.dev/api/renewals';
+const $ = (id) => document.getElementById(id);
+let rows = [];
+async function load(extra, done = '') {
+  $('msg').textContent = 'Working…';
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ admin: $('code').value, ...extra }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || `Request failed (${r.status})`);
+    rows = j.renewals;
+    $('msg').textContent = done || (rows.length ? `${rows.length} renewing` : 'No plates are renewing.');
+    $('list').replaceChildren(...rows.map((x) => {
+      const li = document.createElement('li'), info = document.createElement('div'), small = document.createElement('small'), b = document.createElement('button');
+      info.textContent = `${x.plate} (${x.state})`;
+      small.textContent = `Until ${x.through}. Last permit ${x.permit}, ${x.valid}.${x.error ? ` Failing: ${x.error}` : ''}`;
+      info.append(small);
+      b.textContent = 'Stop';
+      b.setAttribute('aria-label', `Stop renewing ${x.plate}`);
+      b.onclick = () => { b.disabled = true; load({ plate: x.plate, state: x.state }, `Stopped renewing ${x.plate}.`); };
+      li.append(info, b);
+      return li;
+    }));
+  } catch (e) { $('msg').textContent = e.message; $('list').querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
+}
+$('form').onsubmit = (e) => { e.preventDefault(); load(); };
+</script>
+</body>
+</html>

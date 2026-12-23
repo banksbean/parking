@@ -51,6 +51,11 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-m
 .primary:hover{background:var(--accent2)}
 .primary:disabled{opacity:.6;cursor:default}
 .hint{font-size:13px;color:var(--muted);margin:6px 0 0;text-align:center}
+.check{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft);cursor:pointer;font-size:15px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--ink)}
+.check input{width:20px;height:20px;margin:1px 0 0;padding:0;flex:none;accent-color:var(--accent)}
+.check small{display:block;font-size:13px;font-weight:400;color:var(--muted);margin:2px 0 0}
+.stop{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:650;cursor:pointer}
+.stop:disabled{opacity:.6}
 .msg{margin:16px 0 0;padding:14px 16px;border-radius:12px;font-size:15px}
 .ok{background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 30%,transparent)}
 .ok b{display:block;font-size:18px;margin:0 0 4px;color:var(--ok)}
@@ -92,9 +97,21 @@ footer a{color:inherit}
       <select id="state"></select>
     </div>
 
+    <label class="check" for="renew">
+      <input type="checkbox" id="renew">
+      <span>Renew automatically for one year
+        <small>Books a new 5-day permit each time one ends. Your plate is stored until the year is up or you stop it here.</small></span>
+    </label>
+
     <button class="btn primary" id="submit" type="submit">Get guest permit</button>
     <div id="result" class="msg" hidden></div>
   </form>
+
+  <section class="hist" id="auto" hidden>
+    <h2>Renewing automatically</h2>
+    <ul id="autoList"></ul>
+    <p class="hint" id="autoMsg" hidden></p>
+  </section>
 
   <section class="hist" id="hist" hidden>
     <h2>Your permits on this phone</h2>
@@ -125,20 +142,67 @@ $('form').onsubmit = async (e) => {
   if (plate.length < 2 || plate.length > 8) { res.className = 'msg bad'; res.textContent = 'That plate does not look right.'; res.hidden = false; return; }
   store.set('plate', $('plate').value); store.set('plateState', $('state').value);
   $('submit').disabled = true; $('submit').textContent = 'Requesting permit… (about 15 seconds)'; res.hidden = true;
+  const renew = $('renew').checked;
   try {
     const r = await fetch(API_URL, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ plate, state: $('state').value }) });
+      body: JSON.stringify({ plate, state: $('state').value, renew }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || `Request failed (${r.status})`);
     res.className = 'msg ok';
     addHistory({ plate, state: $('state').value, permit: j.permit, valid: j.valid, start: j.start, end: j.end, at: Date.now() });
     res.innerHTML = `<b>You're set: ${esc(plate)} (${esc($('state').value)})</b>Guest permit valid ${esc(j.valid || '')}.${j.permit ? `<br>Permit # ${esc(j.permit)}` : ''}`;
+    if (renew && j.renewal?.token) {
+      saveTokens([...loadTokens(), j.renewal.token]);
+      renewals = [...renewals, j.renewal]; renderRenewals();
+      res.innerHTML += `<br>Renews automatically through ${esc(fmtDay(j.renewal.through))}. Stop it any time below, from this browser.`;
+      $('renew').checked = false;
+    } else if (renew) {
+      res.innerHTML += `<br>This permit will not renew by itself. ${esc(j.renewal?.error || 'Automatic renewal could not be set up.')}`;
+    }
   } catch (err) {
     res.className = 'msg bad'; res.textContent = err.message;
   } finally {
     res.hidden = false; $('submit').disabled = false; $('submit').textContent = 'Get guest permit';
   }
 };
+// Automatic renewals set up in this browser. Each has a private token that can check or stop it.
+const RENEWALS_URL = API_URL.replace(/pass$/, 'renewals');
+let renewals = [];
+function loadTokens(){try{return JSON.parse(localStorage.getItem('renewals')||'[]')}catch{return[]}}
+function saveTokens(t){store.set('renewals', JSON.stringify(t))}
+function fmtDay(d){return new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})}
+async function callRenewals(body){
+  const r = await fetch(RENEWALS_URL, { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || `Request failed (${r.status})`);
+  return j;
+}
+async function refreshRenewals(){
+  const tokens = loadTokens(); if (!tokens.length) return;
+  try {
+    renewals = (await callRenewals({ tokens })).renewals;
+    saveTokens(renewals.map(r => r.token)); // drops finished ones
+    renderRenewals();
+  } catch { $('auto').hidden = false; $('autoMsg').hidden = false; $('autoMsg').textContent = 'Could not check your automatic renewals. Reload to try again.'; }
+}
+function renderRenewals(){
+  $('auto').hidden = !renewals.length; $('autoMsg').hidden = true;
+  $('autoList').innerHTML = renewals.map((r, i) => `<li><span class="pl">${esc(r.plate)}</span><span class="dt">Until ${esc(fmtDay(r.through))}<br>${r.failing ? 'The last renewal failed and is being retried.' : `Now: ${esc(r.valid)}, #${esc(r.permit)}`}</span><button type="button" class="stop" data-i="${i}" aria-label="Stop renewing ${esc(r.plate)}">Stop</button></li>`).join('');
+}
+$('autoList').onclick = async (e) => {
+  const b = e.target.closest('.stop'); if (!b) return;
+  const { token, plate } = renewals[b.dataset.i];
+  b.disabled = true; b.textContent = 'Stopping…';
+  let msg;
+  try {
+    await callRenewals({ cancel: token });
+    renewals = renewals.filter(r => r.token !== token); saveTokens(loadTokens().filter(t => t !== token));
+    msg = `${plate} will not renew again. Its current permit stays valid.`;
+  } catch (err) { msg = `Could not stop it: ${err.message}`; }
+  renderRenewals(); $('auto').hidden = false; $('autoMsg').hidden = false; $('autoMsg').textContent = msg;
+};
+refreshRenewals();
+
 // History: permits made from this phone, kept only in this browser.
 function loadHistory(){try{return JSON.parse(localStorage.getItem('history')||'[]')}catch{return[]}}
 function addHistory(h){const list=[h,...loadHistory()].slice(0,50);try{localStorage.setItem('history',JSON.stringify(list))}catch{}renderHistory()}

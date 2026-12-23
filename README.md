@@ -19,6 +19,7 @@ resident and creates the Guest Permit.
 | `CLOUDFLARE_API_TOKEN` | Cloudflare token from the "Edit Cloudflare Workers" template |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account id |
 | `CMR_EMAIL` / `CMR_PASSWORD` | Portal login; copied into the Worker's encrypted secrets at deploy |
+| `ADMIN_CODE` | Optional. Long random code that opens `manage.html` |
 
 The portal login is never stored in the repo.
 
@@ -27,3 +28,17 @@ The portal login is never stored in the repo.
 - Start date from today to 10 days ahead (Bend time); 1 to 5 day permits (the portal's cycles).
 - Refuses to order if the cart total is not $0.
 - 10 requests per minute per IP.
+
+## Automatic renewal
+
+Checking "Renew automatically for one year" books the usual 5-day permit and stores the plate in
+the Worker's Durable Object (`worker/src/renewals.js`). The Worker then books the next permit just
+after midnight on the day the last one runs out, for 365 days in total, and deletes the plate when
+the year ends or the guest stops it. A failed booking is retried after 15 minutes, then less often,
+up to every 6 hours.
+
+- Guests stop a renewal from the same browser they set it up in. The current permit stays valid.
+- The resident can list and stop any renewal at `manage.html` with `ADMIN_CODE`.
+- Anyone with the page can turn it on.
+- At most 25 plates can renew at once (`MAX_ACTIVE`).
+- Renewals need an active Residential Parking permit on the account.

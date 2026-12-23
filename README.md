@@ -40,5 +40,5 @@ up to every 6 hours.
 - Guests stop a renewal from the same browser they set it up in. The current permit stays valid.
 - The resident can list and stop any renewal at `manage.html` with `ADMIN_CODE`.
 - Anyone with the page can turn it on.
-- At most 25 plates can renew at once (`MAX_ACTIVE`).
+- At most 50 plates can renew at once (`MAX_ACTIVE`).
 - Renewals need an active Residential Parking permit on the account.

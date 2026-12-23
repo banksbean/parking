@@ -26,9 +26,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CMR_EMAIL: ${{ secrets.CMR_EMAIL }}
           CMR_PASSWORD: ${{ secrets.CMR_PASSWORD }}
+          ADMIN_CODE: ${{ secrets.ADMIN_CODE }} # optional
         run: |
           for i in 1 2 3; do npx --yes wrangler@4.45.0 deploy && break; [ $i = 3 ] && exit 1; echo "retrying in 30s"; sleep 30; done
-          printf '{"CMR_EMAIL":%s,"CMR_PASSWORD":%s}' \
-            "$(jq -Rn 'env.CMR_EMAIL')" "$(jq -Rn 'env.CMR_PASSWORD')" > /tmp/secrets.json
+          jq -n '{CMR_EMAIL: env.CMR_EMAIL, CMR_PASSWORD: env.CMR_PASSWORD, ADMIN_CODE: env.ADMIN_CODE}
+            | with_entries(select(.value != ""))' > /tmp/secrets.json
           npx --yes wrangler@4.45.0 secret bulk /tmp/secrets.json
           rm -f /tmp/secrets.json

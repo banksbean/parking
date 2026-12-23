@@ -9,5 +9,14 @@ name = "RATE_LIMITER"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
 
+# Private storage and timer for automatic renewals.
+[[durable_objects.bindings]]
+name = "RENEWALS"
+class_name = "Renewals"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Renewals"]
+
 [observability]
 enabled = true

@@ -10,7 +10,7 @@ import { addDays, bendDate, bendMidnight, daysBetween, fmtRange } from './dates.
 
 const RENEW_DAYS = 365;
 const CYCLE_DAYS = 5;
-const MAX_ACTIVE = 25; // keeps a bot from filling the city account
+const MAX_ACTIVE = 50; // keeps a bot from filling the city account
 const AFTER_MIDNIGHT_MS = 5 * 60_000;
 const RETRY_MS = 15 * 60_000;
 const MAX_RETRY_MS = 6 * 36e5;
